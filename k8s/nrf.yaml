@@ -5,7 +5,7 @@ metadata:
   name: nrf-config
   namespace: open5gs
 data:
-    nrf.yaml: |
+  nrf.yaml: |
     logger:
       level: info          # logs to the console, read with kubectl logs
     global:
