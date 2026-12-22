@@ -40,7 +40,7 @@ flowchart LR
 
 ## Roadmap
 
-- [ ] MongoDB with a persistent volume
+- [x] MongoDB with a persistent volume
 - [ ] NRF and the control-plane functions
 - [ ] AMF, SMF and UPF
 - [ ] UERANSIM gNB and UE: registration, PDU session, `ping` to the Internet
