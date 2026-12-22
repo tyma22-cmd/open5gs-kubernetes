@@ -1,0 +1,71 @@
+# Configuration of the NRF, read by the program at startup
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nrf-config
+  namespace: open5gs
+data:
+  nrf.yaml: |
+    logger:
+      level: info          # logs to the console, read with kubectl logs
+    nrf:
+      serving:
+        - plmn_id:
+            mcc: 999       # test network, same as UERANSIM
+            mnc: 70
+      sbi:
+        server:
+          - dev: eth0      # network interface of the pod
+            port: 7777
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nrf
+  namespace: open5gs
+  labels:
+    app: nrf
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nrf
+  template:
+    metadata:
+      labels:
+        app: nrf
+    spec:
+      containers:
+        - name: nrf
+          image: gradiant/open5gs:2.7.2
+          command: ["/opt/open5gs/bin/open5gs-nrfd", "-c", "/etc/open5gs/nrf.yaml"]
+          ports:
+            - containerPort: 7777
+          volumeMounts:
+            - name: config
+              mountPath: /etc/open5gs
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: nrf-config
+---
+# Fixed name for the other network functions: nrf.open5gs.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: nrf
+  namespace: open5gs
+spec:
+  selector:
+    app: nrf
+  ports:
+    - name: sbi
+      port: 7777
+      targetPort: 7777
