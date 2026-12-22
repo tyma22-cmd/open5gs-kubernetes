@@ -5,9 +5,12 @@ metadata:
   name: nrf-config
   namespace: open5gs
 data:
-  nrf.yaml: |
+    nrf.yaml: |
     logger:
       level: info          # logs to the console, read with kubectl logs
+    global:
+      max:
+        ue: 1024           # capacity: Open5GS sizes its internal pools from it
     nrf:
       serving:
         - plmn_id:
