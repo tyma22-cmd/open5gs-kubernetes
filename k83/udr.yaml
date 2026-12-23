@@ -1,0 +1,74 @@
+# Configuration of the UDR: subscriber data, stored in MongoDB
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: udr-config
+  namespace: open5gs
+data:
+  udr.yaml: |
+    db_uri: mongodb://mongodb.open5gs.svc.cluster.local/open5gs
+    logger:
+      level: info
+    global:
+      max:
+        ue: 1024           # without it, Open5GS fails at startup (epoll)
+    udr:
+      sbi:
+        server:
+          - dev: eth0
+            advertise: udr.open5gs.svc.cluster.local   # name given to the NRF
+            port: 7777
+        client:
+          nrf:
+            - uri: http://nrf.open5gs.svc.cluster.local:7777
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: udr
+  namespace: open5gs
+  labels:
+    app: udr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: udr
+  template:
+    metadata:
+      labels:
+        app: udr
+    spec:
+      containers:
+        - name: udr
+          image: gradiant/open5gs:2.7.2
+          command: ["/opt/open5gs/bin/open5gs-udrd", "-c", "/etc/open5gs/udr.yaml"]
+          ports:
+            - containerPort: 7777
+          volumeMounts:
+            - name: config
+              mountPath: /etc/open5gs
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: udr-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: udr
+  namespace: open5gs
+spec:
+  selector:
+    app: udr
+  ports:
+    - name: sbi
+      port: 7777
+      targetPort: 7777
