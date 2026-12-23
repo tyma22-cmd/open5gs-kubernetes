@@ -43,6 +43,9 @@ spec:
         - name: udr
           image: gradiant/open5gs:2.7.2
           command: ["/opt/open5gs/bin/open5gs-udrd", "-c", "/etc/open5gs/udr.yaml"]
+          env:
+            - name: DB_URI      # the image sets its own value: we replace it
+              value: mongodb://mongodb.open5gs.svc.cluster.local/open5gs
           ports:
             - containerPort: 7777
           volumeMounts:
