@@ -1,0 +1,87 @@
+# Configuration of the PCF: decides the policy (QoS) of each session
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pcf-config
+  namespace: open5gs
+data:
+  pcf.yaml: |
+    db_uri: mongodb://mongodb.open5gs.svc.cluster.local/open5gs
+    logger:
+      level: info
+    global:
+      max:
+        ue: 1024           # without it, Open5GS fails at startup (epoll)
+    pcf:
+      sbi:
+        server:
+          - dev: eth0
+            advertise: pcf.open5gs.svc.cluster.local
+            port: 7777
+        client:
+          nrf:
+            - uri: http://nrf.open5gs.svc.cluster.local:7777
+      metrics:
+        server:
+          - dev: eth0
+            port: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pcf
+  namespace: open5gs
+  labels:
+    app: pcf
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pcf
+  template:
+    metadata:
+      labels:
+        app: pcf
+    spec:
+      containers:
+        - name: pcf
+          image: gradiant/open5gs:2.7.2
+          command: ["/opt/open5gs/bin/open5gs-pcfd", "-c", "/etc/open5gs/pcf.yaml"]
+          env:
+            - name: DB_URI     # the image sets DB_URI, which overrides db_uri
+              value: mongodb://mongodb.open5gs.svc.cluster.local/open5gs
+          ports:
+            - name: sbi
+              containerPort: 7777
+            - name: metrics
+              containerPort: 9090
+          volumeMounts:
+            - name: config
+              mountPath: /etc/open5gs
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: pcf-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pcf
+  namespace: open5gs
+spec:
+  selector:
+    app: pcf
+  ports:
+    - name: sbi
+      port: 7777
+      targetPort: 7777
+    - name: metrics
+      port: 9090
+      targetPort: 9090
