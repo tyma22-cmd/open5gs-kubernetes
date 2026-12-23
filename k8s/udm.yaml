@@ -1,0 +1,80 @@
+# Configuration of the UDM: authentication data, read through the UDR
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: udm-config
+  namespace: open5gs
+data:
+  udm.yaml: |
+    logger:
+      level: info
+    global:
+      max:
+        ue: 1024           # without it, Open5GS fails at startup (epoll)
+    udm:
+      hnet:                # test keys shipped in the image, public: lab use only
+        - id: 1
+          scheme: 1
+          key: /opt/open5gs/etc/open5gs/hnet/curve25519-1.key
+        - id: 2
+          scheme: 2
+          key: /opt/open5gs/etc/open5gs/hnet/secp256r1-2.key
+      sbi:
+        server:
+          - dev: eth0
+            advertise: udm.open5gs.svc.cluster.local
+            port: 7777
+        client:
+          nrf:
+            - uri: http://nrf.open5gs.svc.cluster.local:7777
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: udm
+  namespace: open5gs
+  labels:
+    app: udm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: udm
+  template:
+    metadata:
+      labels:
+        app: udm
+    spec:
+      containers:
+        - name: udm
+          image: gradiant/open5gs:2.7.2
+          command: ["/opt/open5gs/bin/open5gs-udmd", "-c", "/etc/open5gs/udm.yaml"]
+          ports:
+            - containerPort: 7777
+          volumeMounts:
+            - name: config
+              mountPath: /etc/open5gs
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: udm-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: udm
+  namespace: open5gs
+spec:
+  selector:
+    app: udm
+  ports:
+    - name: sbi
+      port: 7777
+      targetPort: 7777
