@@ -1,0 +1,111 @@
+# Configuration of the UPF: carries the user data, N3 (GTP-U) from the gNB, N6 to the Internet
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: upf-config
+  namespace: open5gs
+data:
+  upf.yaml: |
+    logger:
+      level: info
+    global:
+      max:
+        ue: 1024           # without it, Open5GS fails at startup (epoll)
+    upf:
+      pfcp:
+        server:
+          - dev: eth0
+            port: 8805
+      gtpu:
+        server:
+          - dev: eth0
+            port: 2152
+      session:
+        - subnet: 10.45.0.0/16     # must be the same as in the SMF
+          gateway: 10.45.0.1
+          dnn: internet
+      metrics:
+        server:
+          - dev: eth0
+            port: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upf
+  namespace: open5gs
+  labels:
+    app: upf
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate         # never two UPF at the same time
+  selector:
+    matchLabels:
+      app: upf
+  template:
+    metadata:
+      labels:
+        app: upf
+    spec:
+      containers:
+        - name: upf
+          image: gradiant/open5gs:2.7.2
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              # tun interface of the UEs, the gateway address is on it
+              ip tuntap add name ogstun mode tun
+              ip addr add 10.45.0.1/16 dev ogstun
+              ip link set ogstun up
+              # route the UE packets, and hide their addresses behind the pod address (NAT)
+              sysctl -w net.ipv4.ip_forward=1
+              iptables -t nat -A POSTROUTING -s 10.45.0.0/16 ! -o ogstun -j MASQUERADE
+              exec /opt/open5gs/bin/open5gs-upfd -c /etc/open5gs/upf.yaml
+          securityContext:
+            privileged: true   # lab shortcut: creates ogstun and sets the routing
+          ports:
+            - name: pfcp
+              containerPort: 8805
+              protocol: UDP
+            - name: gtpu
+              containerPort: 2152
+              protocol: UDP
+            - name: metrics
+              containerPort: 9090
+          volumeMounts:
+            - name: config
+              mountPath: /etc/open5gs
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      volumes:
+        - name: config
+          configMap:
+            name: upf-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upf
+  namespace: open5gs
+spec:
+  selector:
+    app: upf
+  ports:
+    - name: pfcp
+      port: 8805
+      targetPort: 8805
+      protocol: UDP
+    - name: gtpu
+      port: 2152
+      targetPort: 2152
+      protocol: UDP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
