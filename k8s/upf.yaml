@@ -65,6 +65,7 @@ spec:
               exec /opt/open5gs/bin/open5gs-upfd -c /etc/open5gs/upf.yaml
           securityContext:
             privileged: true   # lab shortcut: creates ogstun and sets the routing
+            runAsUser: 0       # the image runs as user open5gs (999); root is needed for ogstun
           ports:
             - name: pfcp
               containerPort: 8805
