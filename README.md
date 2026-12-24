@@ -42,7 +42,7 @@ flowchart LR
 
 - [x] MongoDB with a persistent volume
 - [x] NRF and the control-plane functions
-- [ ] AMF, SMF and UPF
+- [x] AMF, SMF and UPF
 - [ ] UERANSIM gNB and UE: registration, PDU session, `ping` to the Internet
 - [ ] Monitoring with Prometheus and Grafana
 - [ ] Helm chart
