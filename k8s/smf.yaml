@@ -46,8 +46,7 @@ data:
         - 8.8.4.4
       mtu: 1400
       ctf:
-        enabled: auto
-      freeDiameter: /opt/open5gs/etc/freeDiameter/smf.conf
+        enabled: no                # no charging function (4G Diameter), not used in 5G SA
 ---
 apiVersion: apps/v1
 kind: Deployment
