@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ue
+  namespace: open5gs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ue
+  template:
+    metadata:
+      labels:
+        app: ue
+    spec:
+      containers:
+        - name: ue
+          image: gradiant/ueransim:3.2.6
+          args: ["ue"]
+          securityContext:
+            privileged: true
+          env:
+            - name: MCC
+              value: "999"
+            - name: MNC
+              value: "70"
+            - name: MSISDN
+              value: "0000000001"
+            - name: KEY
+              value: 	"465B5CE8B199B49FAA5F0A2EE238A6BC"
+            - name: OP
+              value: "E8ED289DEBA952E4283B54E88E6183CA"
+            - name: OP_TYPE
+              value: "OPC"
+            - name: APN
+              value: "internet"
+            - name: SST
+              value: "1"
+            - name: SD
+              value: "0xffffff"
+            - name: GNB_HOSTNAME
+              value: gnb
