@@ -120,3 +120,6 @@ spec:
     - name: metrics
       port: 9090
       targetPort: 9090
+    - name: sbi-http
+      port: 80
+      targetPort: 7777
