@@ -1,3 +1,4 @@
+# Configuration of the BSF: records which PCF handles each session
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -9,7 +10,7 @@ data:
       level: info
     global:
       max:
-        ue: 1024
+        ue: 1024           # without it, Open5GS fails at startup (epoll)
     bsf:
       sbi:
         server:
@@ -25,6 +26,8 @@ kind: Deployment
 metadata:
   name: bsf
   namespace: open5gs
+  labels:
+    app: bsf
 spec:
   replicas: 1
   selector:
@@ -38,14 +41,20 @@ spec:
       containers:
         - name: bsf
           image: gradiant/open5gs:2.7.2
-          command: ["/opt/open5gs/bin/open5gs-bsfd"]
-          args: ["-c", "/etc/open5gs/bsf.yaml"]
+          command: ["/opt/open5gs/bin/open5gs-bsfd", "-c", "/etc/open5gs/bsf.yaml"]
           ports:
             - name: sbi
               containerPort: 7777
           volumeMounts:
             - name: config
               mountPath: /etc/open5gs
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
       volumes:
         - name: config
           configMap:
