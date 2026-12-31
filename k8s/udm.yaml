@@ -78,3 +78,6 @@ spec:
     - name: sbi
       port: 7777
       targetPort: 7777
+    - name: sbi-http
+      port: 80
+      targetPort: 7777
