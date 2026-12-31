@@ -22,7 +22,7 @@ flowchart LR
     AMF --> SMF
     SMF -- "N4 (PFCP)" --> UPF
     AMF --> AUSF --> UDM --> UDR
-    SMF --> PCF
+    SMF --> PCF --> BSF
     UDR --> DB[(MongoDB)]
     NRF[NRF: service registry]
     UPF -- N6 --> NET((Internet))
@@ -35,6 +35,7 @@ flowchart LR
 | SMF / UPF | Data sessions: the SMF decides, the UPF forwards the packets |
 | AUSF / UDM / UDR | Authentication and subscriber data |
 | PCF | Policies and quality of service |
+| BSF | Records which PCF handles each session |
 | MongoDB | Subscriber database, on a persistent volume |
 | UERANSIM | Simulated gNB and phone (UE) |
 
@@ -43,7 +44,7 @@ flowchart LR
 - [x] MongoDB with a persistent volume
 - [x] NRF and the control-plane functions
 - [x] AMF, SMF and UPF
-- [ ] UERANSIM gNB and UE: registration, PDU session, `ping` to the Internet
+- [x] UERANSIM gNB and UE: registration, PDU session, `ping` to the Internet
 - [ ] Monitoring with Prometheus and Grafana
 - [ ] Helm chart
 - [ ] GitOps deployment with Argo CD
@@ -76,7 +77,7 @@ kubectl -n kube-system rollout status ds/cilium
 Do this before deploying the core: pods created earlier keep the old setting
 until they are restarted.
 
-### 2. Deploy the core and the gNB
+### 2. Deploy the core, the gNB and the UE
 
 ```bash
 git clone https://github.com/tyma22-cmd/open5gs-kubernetes.git
@@ -93,17 +94,47 @@ kubectl wait -n open5gs --for=condition=Available deploy --all --timeout=300s
 kubectl exec -n open5gs deploy/mongodb -- mongosh open5gs --quiet --eval "$(cat scripts/add-subscriber.js)"
 ```
 
-### 4. Check the gNB
+### 4. Restart the gNB, then the UE
 
-The gNB may start before the AMF is ready. Restart it once the core is up,
-then read its logs:
+The gNB may start before the AMF is ready, and it does not retry after a
+timeout. The UE looks up the gNB address only once, at startup. So restart
+the gNB once the core is up, then the UE once the gNB is up:
 
 ```bash
 kubectl rollout restart -n open5gs deploy/gnb
+kubectl rollout status -n open5gs deploy/gnb
 kubectl logs -n open5gs deploy/gnb
 ```
 
 Expected: `NG Setup procedure is successful`.
+
+```bash
+kubectl rollout restart -n open5gs deploy/ue
+kubectl rollout status -n open5gs deploy/ue
+kubectl logs -n open5gs deploy/ue
+```
+
+Expected: `Initial Registration is successful`, then
+`TUN interface[uesimtun0, ...] is up`.
+
+### 5. Reach the Internet from the UE
+
+```bash
+kubectl exec -n open5gs deploy/ue -- ping -I uesimtun0 -c 4 8.8.8.8
+```
+
+`-I uesimtun0` sends the ping through the UE's data session (gNB, UPF, then
+the Internet) instead of the pod's normal network.
+
+## Troubleshooting notes
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| gNB: `SCTP could not connect: Connection timed out` | Cilium drops SCTP by default | step 1 |
+| UE: `Signal lost for cell`, `no cells in coverage` | the gNB pod changed, the UE kept the old address | restart the UE after the gNB |
+| AMF: `NF EndPoint(fqdn) setup [...:0]`, then `Connection timer expired` | each NF advertises its Service name without a port, so the other NFs call port 80 | each Service also maps port 80 to 7777 |
+| PCF: `No [nbsf-management:PCF]`, the PDU session never completes | the PCF of Open5GS needs a BSF | `k8s/bsf.yaml` |
+| UE stops retrying after 5 failures | normal 5G back-off timer (T3502, about 12 minutes) | restart the UE |
 
 ## Author
 
